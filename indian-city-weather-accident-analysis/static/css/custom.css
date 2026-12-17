@@ -1,0 +1,91 @@
+/* Custom CSS for Indian City Weather-Accident Dashboard */
+
+/* Dark mode map tile styling */
+.leaflet-tile {
+    filter: brightness(0.7) invert(1) contrast(1.2) hue-rotate(190deg) saturate(0.65) !important;
+}
+
+.leaflet-container {
+    background-color: #0b1120 !important;
+    font-family: inherit;
+}
+
+/* Custom Leaflet popup dark theme */
+.leaflet-popup-content-wrapper {
+    background: #0f172a !important;
+    color: #e2e8f0 !important;
+    border-radius: 12px !important;
+    border: 1px solid #334155 !important;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5) !important;
+    padding: 2px !important;
+}
+
+.leaflet-popup-tip {
+    background: #0f172a !important;
+    border: 1px solid #334155 !important;
+}
+
+.leaflet-popup-content {
+    margin: 12px 14px !important;
+    line-height: 1.4 !important;
+    font-size: 12px !important;
+}
+
+/* Tab button active styling */
+.tab-btn.active {
+    color: #60a5fa !important;
+    border-bottom: 2px solid #3b82f6 !important;
+    background: rgba(30, 58, 138, 0.25) !important;
+}
+
+.tab-btn:hover:not(.active) {
+    background: rgba(30, 41, 59, 0.5);
+}
+
+/* Scrollbar styling */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #0f172a;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #475569;
+}
+
+/* Custom pulse animations for high alert */
+@keyframes alert-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.6;
+    }
+}
+
+.alert-pulse {
+    animation: alert-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Glassmorphism utility */
+.glass-panel {
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+}

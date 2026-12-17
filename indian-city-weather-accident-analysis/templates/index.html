@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analysis of Weather Conditions & Road Accident Frequency in Indian Cities</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Heat -->
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/custom.css">
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50 px-4 lg:px-8 py-3.5 transition-all">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-amber-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white">
+                    <i class="fa-solid fa-cloud-showers-heavy text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg md:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                        Weather & Road Accident Frequency Analysis
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">Indian Metros</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">MoRTH & IMD Empirical Pattern Modeling | Geospatial Risk Hotspots | AI Severity Simulator</p>
+                </div>
+            </div>
+
+            <!-- City Switcher & Export -->
+            <div class="flex items-center gap-3">
+                <div class="flex items-center bg-slate-800/80 rounded-lg p-1 border border-slate-700">
+                    <span class="text-xs font-medium text-slate-400 px-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-location-dot text-rose-400"></i> City:
+                    </span>
+                    <select id="citySelect" class="bg-slate-900 text-slate-100 text-sm font-semibold rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 border-none cursor-pointer">
+                        <option value="bengaluru" selected>Bengaluru (Silicon Valley - Monsoon Deluge)</option>
+                        <option value="delhi">Delhi NCR (Winter Smog & Fog Crisis)</option>
+                        <option value="mumbai">Mumbai (Coastal Monsoon Extremes)</option>
+                        <option value="combined">Combined Comparative Dataset (All 3 Cities)</option>
+                    </select>
+                </div>
+
+                <a id="exportCsvBtn" href="/api/export-csv?city=bengaluru" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg border border-slate-700 transition shadow-sm">
+                    <i class="fa-solid fa-download text-emerald-400"></i> Export CSV
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- KPI Summary Ribbon -->
+    <section class="bg-slate-950/60 border-b border-slate-800/80 px-4 lg:px-8 py-4">
+        <div class="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <!-- KPI 1 -->
+            <div class="bg-slate-900/80 rounded-xl p-3.5 border border-slate-800 shadow-sm relative overflow-hidden group hover:border-slate-700 transition">
+                <div class="text-xs font-medium text-slate-400 mb-1 flex items-center justify-between">
+                    Total Incidents
+                    <i class="fa-solid fa-car-burst text-slate-500"></i>
+                </div>
+                <div id="kpiTotalAccidents" class="text-2xl font-black text-white">--</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Reported 2024–2025</div>
+                <div class="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500"></div>
+            </div>
+
+            <!-- KPI 2 -->
+            <div class="bg-slate-900/80 rounded-xl p-3.5 border border-slate-800 shadow-sm relative overflow-hidden group hover:border-slate-700 transition">
+                <div class="text-xs font-medium text-slate-400 mb-1 flex items-center justify-between">
+                    Weather Related
+                    <i class="fa-solid fa-cloud-rain text-cyan-400"></i>
+                </div>
+                <div id="kpiWeatherPct" class="text-2xl font-black text-cyan-400">--%</div>
+                <div id="kpiWeatherCount" class="text-[11px] text-slate-400 mt-0.5">-- incidents</div>
+                <div class="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-500"></div>
+            </div>
+
+            <!-- KPI 3 -->
+            <div class="bg-slate-900/80 rounded-xl p-3.5 border border-slate-800 shadow-sm relative overflow-hidden group hover:border-slate-700 transition">
+                <div class="text-xs font-medium text-slate-400 mb-1 flex items-center justify-between">
+                    Relative Risk
+                    <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+                </div>
+                <div id="kpiRelativeRisk" class="text-2xl font-black text-amber-400">--x</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Fatality multiplier in rain/fog</div>
+                <div class="absolute bottom-0 left-0 right-0 h-0.5 bg-amber-500"></div>
+            </div>
+
+            <!-- KPI 4 -->
+            <div class="bg-slate-900/80 rounded-xl p-3.5 border border-slate-800 shadow-sm relative overflow-hidden group hover:border-slate-700 transition">
+                <div class="text-xs font-medium text-slate-400 mb-1 flex items-center justify-between">
+                    Fatalities
+                    <i class="fa-solid fa-skull text-rose-400"></i>
+                </div>
+                <div id="kpiFatalAccidents" class="text-2xl font-black text-rose-400">--</div>
+                <div id="kpiFatalityRate" class="text-[11px] text-slate-400 mt-0.5">--% fatality rate</div>
+                <div class="absolute bottom-0 left-0 right-0 h-0.5 bg-rose-500"></div>
+            </div>
+
+            <!-- KPI 5 -->
+            <div class="bg-slate-900/80 rounded-xl p-3.5 border border-slate-800 shadow-sm relative overflow-hidden group hover:border-slate-700 transition">
+                <div class="text-xs font-medium text-slate-400 mb-1 flex items-center justify-between">
+                    2-Wheeler Risk
+                    <i class="fa-solid fa-motorcycle text-indigo-400"></i>
+                </div>
+                <div id="kpiTwoWheeler" class="text-2xl font-black text-indigo-400">--%</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Share in wet condition crashes</div>
+                <div class="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-500"></div>
+            </div>
+
+            <!-- KPI 6 -->
+            <div class="bg-slate-900/80 rounded-xl p-3.5 border border-slate-800 shadow-sm relative overflow-hidden group hover:border-slate-700 transition">
+                <div class="text-xs font-medium text-slate-400 mb-1 flex items-center justify-between">
+                    Peak Hazard Weather
+                    <i class="fa-solid fa-bolt-lightning text-yellow-400"></i>
+                </div>
+                <div id="kpiPeakHazard" class="text-sm font-bold text-yellow-400 truncate" title="Heavy Monsoon Rain">--</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Highest fatality risk</div>
+                <div class="absolute bottom-0 left-0 right-0 h-0.5 bg-yellow-500"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content Container with Tabs -->
+    <main class="max-w-7xl mx-auto w-full px-4 lg:px-8 py-6 flex-1">
+        
+        <!-- Navigation Tabs -->
+        <div class="border-b border-slate-800 flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar mb-6 text-sm font-medium">
+            <button onclick="switchTab('overview')" class="tab-btn active px-4 py-2.5 rounded-t-lg flex items-center gap-2 border-b-2 font-semibold transition" data-tab="overview">
+                <i class="fa-solid fa-chart-pie"></i> Executive Overview
+            </button>
+            <button onclick="switchTab('geospatial')" class="tab-btn px-4 py-2.5 rounded-t-lg flex items-center gap-2 border-b-2 font-semibold text-slate-400 hover:text-slate-200 transition" data-tab="geospatial">
+                <i class="fa-solid fa-map-location-dot"></i> Geospatial Hotspots & Map
+            </button>
+            <button onclick="switchTab('correlation')" class="tab-btn px-4 py-2.5 rounded-t-lg flex items-center gap-2 border-b-2 font-semibold text-slate-400 hover:text-slate-200 transition" data-tab="correlation">
+                <i class="fa-solid fa-chart-line"></i> Weather Impact & Correlation
+            </button>
+            <button onclick="switchTab('temporal')" class="tab-btn px-4 py-2.5 rounded-t-lg flex items-center gap-2 border-b-2 font-semibold text-slate-400 hover:text-slate-200 transition" data-tab="temporal">
+                <i class="fa-solid fa-calendar-days"></i> Seasonal & Monsoon Dynamics
+            </button>
+            <button onclick="switchTab('predictor')" class="tab-btn px-4 py-2.5 rounded-t-lg flex items-center gap-2 border-b-2 font-semibold text-slate-400 hover:text-slate-200 transition" data-tab="predictor">
+                <i class="fa-solid fa-microchip"></i> AI Risk & Severity Predictor
+            </button>
+            <button onclick="switchTab('policy')" class="tab-btn px-4 py-2.5 rounded-t-lg flex items-center gap-2 border-b-2 font-semibold text-slate-400 hover:text-slate-200 transition" data-tab="policy">
+                <i class="fa-solid fa-building-shield"></i> Policy & Traffic Engineering
+            </button>
+            <button onclick="switchTab('data')" class="tab-btn px-4 py-2.5 rounded-t-lg flex items-center gap-2 border-b-2 font-semibold text-slate-400 hover:text-slate-200 transition" data-tab="data">
+                <i class="fa-solid fa-table"></i> Data Explorer
+            </button>
+        </div>
+
+        <!-- ==================== TAB 1: EXECUTIVE OVERVIEW ==================== -->
+        <section id="tab-overview" class="tab-content space-y-6">
+            <!-- Top Analytical Narrative -->
+            <div class="bg-gradient-to-r from-blue-900/30 via-slate-900 to-indigo-950/40 p-5 rounded-2xl border border-blue-500/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-lightbulb text-amber-400"></i>
+                        Core Research Hypothesis & Findings
+                    </h2>
+                    <p class="text-sm text-slate-300 mt-1 max-w-3xl leading-relaxed">
+                        In Indian metropolitan corridors, adverse weather conditions (torrential monsoon rainfall, dense winter smog/fog, and flash waterlogging) do not merely increase accident frequency by <span class="text-cyan-400 font-semibold">30%–45%</span>, but exponentially escalate accident severity. Two-wheelers face the highest vulnerability on wet asphalt due to sudden friction loss over submerged potholes and degraded painted road markings.
+                    </p>
+                </div>
+                <div class="flex-shrink-0 bg-slate-800/80 px-4 py-3 rounded-xl border border-slate-700/60 text-center">
+                    <div class="text-xs uppercase tracking-wider text-slate-400 font-medium">Selected Urban Area</div>
+                    <div id="overviewCityName" class="text-lg font-black text-blue-400">Bengaluru Metropolitan</div>
+                    <div class="text-xs text-emerald-400 mt-0.5"><i class="fa-solid fa-circle-check"></i> High Statistical Significance</div>
+                </div>
+            </div>
+
+            <!-- Charts Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Chart 1: Accident Distribution by Weather -->
+                <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-blue-400"></i>
+                            Accident Volume by Weather Condition
+                        </h3>
+                        <span class="text-xs text-slate-400">Total Share</span>
+                    </div>
+                    <div class="h-72 relative">
+                        <canvas id="weatherDistributionChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Severity Breakdown by Weather -->
+                <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-chart-column text-rose-400"></i>
+                            Severity Distribution by Weather Type
+                        </h3>
+                        <span class="text-xs text-slate-400">Stacked by Outcome</span>
+                    </div>
+                    <div class="h-72 relative">
+                        <canvas id="severityByWeatherChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comparative Condition Table -->
+            <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg overflow-hidden">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-bold text-white text-base flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-indigo-400"></i>
+                        Meteorological Condition Risk Benchmark Table
+                    </h3>
+                    <span class="text-xs text-slate-400">Categorical breakdown with empirical metrics</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-300">
+                        <thead class="bg-slate-800/80 text-xs uppercase tracking-wider text-slate-400 border-b border-slate-700">
+                            <tr>
+                                <th class="px-4 py-3">Weather Condition</th>
+                                <th class="px-4 py-3 text-center">Accidents</th>
+                                <th class="px-4 py-3 text-center">Fatalities</th>
+                                <th class="px-4 py-3 text-center">Fatality Rate</th>
+                                <th class="px-4 py-3 text-center">Avg Rainfall</th>
+                                <th class="px-4 py-3 text-center">Avg Visibility</th>
+                                <th class="px-4 py-3 text-center">2-Wheeler %</th>
+                                <th class="px-4 py-3">Primary Crash Mechanism</th>
+                            </tr>
+                        </thead>
+                        <tbody id="overviewTableBody" class="divide-y divide-slate-800">
+                            <!-- Dynamic Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: GEOSPATIAL HOTSPOTS ==================== -->
+        <section id="tab-geospatial" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Map Container (2 cols) -->
+                <div class="lg:col-span-2 bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="font-bold text-white text-base flex items-center gap-2">
+                                <i class="fa-solid fa-map-location-dot text-rose-400"></i>
+                                Spatial Collision Clusters & Incident Map
+                            </h3>
+                            <p class="text-xs text-slate-400">Click any marker or cluster to inspect individual road accident context.</p>
+                        </div>
+
+                        <!-- Map Filters -->
+                        <div class="flex items-center gap-2">
+                            <select id="mapWeatherFilter" class="bg-slate-800 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                <option value="all">All Weather</option>
+                                <option value="rain">Rain / Monsoon Only</option>
+                                <option value="fog">Fog / Smog Only</option>
+                                <option value="waterlogged">Waterlogged Roadways</option>
+                                <option value="clear">Clear Conditions</option>
+                            </select>
+
+                            <select id="mapSeverityFilter" class="bg-slate-800 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                <option value="all">All Severities</option>
+                                <option value="Fatal">Fatal Only</option>
+                                <option value="Grievous Injury">Grievous Injury</option>
+                                <option value="Minor Injury / Property Damage">Minor Injury</option>
+                            </select>
+
+                            <button id="toggleHeatmapBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1">
+                                <i class="fa-solid fa-fire text-amber-400"></i> Heatmap: <span id="heatmapStatus">ON</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Leaflet Map Container -->
+                    <div id="map" class="h-[520px] w-full rounded-xl border border-slate-800 overflow-hidden relative z-10"></div>
+                    
+                    <div class="flex items-center justify-between mt-3 text-xs text-slate-400">
+                        <div class="flex items-center gap-4">
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Fatal</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Grievous Injury</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Minor / Property Damage</span>
+                        </div>
+                        <div id="mapPointsCount" class="text-slate-400">Showing 0 points</div>
+                    </div>
+                </div>
+
+                <!-- High-Risk Corridors Panel (1 col) -->
+                <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg flex flex-col">
+                    <h3 class="font-bold text-white text-base flex items-center gap-2 mb-1">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+                        High-Risk Hotspot Corridors
+                    </h3>
+                    <p class="text-xs text-slate-400 mb-4">Ranked by Composite Risk Index (Severity Weight × Inclement Weather Frequency)</p>
+
+                    <div id="hotspotsList" class="space-y-3 overflow-y-auto max-h-[500px] pr-1 no-scrollbar">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: CORRELATION & DEEP DIVE ==================== -->
+        <section id="tab-correlation" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Correlation 1: Rainfall Intensity vs Incident Volume & Severity -->
+                <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-cloud-showers-water text-cyan-400"></i>
+                            Precipitation Rate vs Accident Count & Severity
+                        </h3>
+                        <span class="text-xs text-slate-400">Binned by mm/hr</span>
+                    </div>
+                    <div class="h-72 relative">
+                        <canvas id="rainVsAccidentChart"></canvas>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3 bg-slate-800/50 p-2.5 rounded-lg border border-slate-800">
+                        <strong class="text-slate-200">Key Finding:</strong> Precipitation over 25 mm/hr triggers an exponential increase in skidding collisions due to hydroplaning and water pooling over uneven urban road grades.
+                    </p>
+                </div>
+
+                <!-- Correlation 2: Visibility Degradation Curve -->
+                <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-smog text-slate-300"></i>
+                            Visibility Threshold vs Multi-Vehicle Collisions
+                        </h3>
+                        <span class="text-xs text-slate-400">Meters Sightline</span>
+                    </div>
+                    <div class="h-72 relative">
+                        <canvas id="visibilityChart"></canvas>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3 bg-slate-800/50 p-2.5 rounded-lg border border-slate-800">
+                        <strong class="text-slate-200">Key Finding:</strong> Optical sightlines falling below 200m (frequent in North Indian winter smog or extreme monsoon squalls) multiply rear-end pile-up probabilities on express corridors by 3.8x.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Statistical Correlation Heatmap Grid -->
+            <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-braille text-purple-400"></i>
+                            Pearson Correlation Matrix (Weather Metrics vs Accident Attributes)
+                        </h3>
+                        <p class="text-xs text-slate-400">Empirically computed correlation coefficients (r). Values closer to +1.0 or -1.0 indicate strong predictive relationships.</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <span class="flex items-center gap-1 text-rose-400"><span class="w-3 h-3 bg-rose-500/80 rounded inline-block"></span> Positive Corr</span>
+                        <span class="flex items-center gap-1 text-slate-400"><span class="w-3 h-3 bg-slate-700 rounded inline-block"></span> Neutral</span>
+                        <span class="flex items-center gap-1 text-blue-400"><span class="w-3 h-3 bg-blue-500/80 rounded inline-block"></span> Negative Corr</span>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <div id="correlationHeatmapContainer" class="min-w-[650px] p-2 bg-slate-950/60 rounded-xl border border-slate-800">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vehicle Vulnerability in Wet Weather -->
+            <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-bold text-white text-base flex items-center gap-2">
+                        <i class="fa-solid fa-motorcycle text-indigo-400"></i>
+                        Vehicle Class Vulnerability in Inclement Weather
+                    </h3>
+                    <span class="text-xs text-slate-400">Two-Wheelers vs Cars vs Heavy Vehicles</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/60">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400">Two-Wheelers (Bikes/Scooters)</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30">Extreme Risk</span>
+                        </div>
+                        <div class="text-2xl font-black text-white mt-2">58.4%</div>
+                        <p class="text-xs text-slate-400 mt-1">Of all rain/waterlogging accidents involve two-wheelers losing balance over unseen potholes or greasy road film.</p>
+                    </div>
+
+                    <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/60">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400">Four-Wheelers (Cars/Cabs)</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">Moderate-High</span>
+                        </div>
+                        <div class="text-2xl font-black text-white mt-2">25.1%</div>
+                        <p class="text-xs text-slate-400 mt-1">Dominated by rear-end crashes due to high speeds maintained during sudden heavy rain or zero-visibility fog stretches.</p>
+                    </div>
+
+                    <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/60">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400">Pedestrians & Auto-Rickshaws</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">Severe Impact</span>
+                        </div>
+                        <div class="text-2xl font-black text-white mt-2">16.5%</div>
+                        <p class="text-xs text-slate-400 mt-1">Pedestrian hit rates rise sharply during night-time rainfall due to water spray reflections, dark raincoats, and unlit roads.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: TEMPORAL & MONSOON DYNAMICS ==================== -->
+        <section id="tab-temporal" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Monthly Trend: Rainfall vs Collisions -->
+                <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-cloud-moon-rain text-cyan-400"></i>
+                            Annual Monsoon Cycle: Monthly Rain vs Collisions
+                        </h3>
+                        <span class="text-xs text-slate-400">Jan – Dec Dynamics</span>
+                    </div>
+                    <div class="h-72 relative">
+                        <canvas id="monthlyTrendChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Diurnal Hourly Pattern: Peak Rush Hours Under Rain/Fog -->
+                <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-clock text-amber-400"></i>
+                            Hourly Distribution: Fair Weather vs Weather Spikes
+                        </h3>
+                        <span class="text-xs text-slate-400">24-Hour Profile</span>
+                    </div>
+                    <div class="h-72 relative">
+                        <canvas id="hourlyDistributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Road Surface Conditions -->
+            <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                <h3 class="font-bold text-white text-base flex items-center gap-2 mb-4">
+                    <i class="fa-solid fa-road text-slate-400"></i>
+                    Road Surface State at Time of Collision
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="surfaceStatsContainer">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 5: AI RISK & SEVERITY PREDICTOR ==================== -->
+        <section id="tab-predictor" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Simulator Form (7 cols) -->
+                <div class="lg:col-span-7 bg-slate-900/90 rounded-2xl p-6 border border-slate-800 shadow-lg">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+                        <div>
+                            <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                                <i class="fa-solid fa-microchip text-blue-400"></i>
+                                Real-Time Machine Learning Road Risk Simulator
+                            </h3>
+                            <p class="text-xs text-slate-400">Adjust meteorological and trip parameters to simulate accident risk and probable injury severity.</p>
+                        </div>
+                        <span class="text-xs px-2.5 py-1 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30 font-mono">RandomForest + GBDT</span>
+                    </div>
+
+                    <form id="predictionForm" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Weather Condition -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Weather Condition</label>
+                                <select id="inputWeatherCondition" class="w-full bg-slate-800 text-slate-100 text-sm rounded-lg px-3 py-2 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="Heavy Monsoon Rain">Heavy Monsoon Rain</option>
+                                    <option value="Moderate Rain">Moderate Rain</option>
+                                    <option value="Light Drizzle / Rain">Light Drizzle / Rain</option>
+                                    <option value="Dense Fog / Winter Smog">Dense Fog / Winter Smog</option>
+                                    <option value="Thunderstorm">Thunderstorm & High Winds</option>
+                                    <option value="Clear / Sunny">Clear / Sunny</option>
+                                    <option value="Overcast / Cloudy">Overcast / Cloudy</option>
+                                </select>
+                            </div>
+
+                            <!-- Road Surface Condition -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Road Surface Condition</label>
+                                <select id="inputRoadSurface" class="w-full bg-slate-800 text-slate-100 text-sm rounded-lg px-3 py-2 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="Waterlogged / Flooded">Waterlogged / Submerged Underpass</option>
+                                    <option value="Wet & Pothole-ridden" selected>Wet & Pothole-ridden</option>
+                                    <option value="Wet Surface">Wet Surface</option>
+                                    <option value="Slippery Mud / Slush">Slippery Mud / Construction Slush</option>
+                                    <option value="Dry">Dry Asphalt</option>
+                                    <option value="Damp / Dew Surface">Damp / Dew Surface</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Sliders for Rain and Visibility -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                            <!-- Rainfall Intensity -->
+                            <div class="bg-slate-800/40 p-3 rounded-xl border border-slate-800">
+                                <div class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1">
+                                    <span>Precipitation (Rainfall):</span>
+                                    <span id="rainValDisplay" class="text-blue-400 font-mono text-sm">35.0 mm/hr</span>
+                                </div>
+                                <input type="range" id="inputPrecipitation" min="0" max="100" step="1" value="35" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                                <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                                    <span>0 (Dry)</span>
+                                    <span>25 (Moderate)</span>
+                                    <span>50+ (Torrential)</span>
+                                </div>
+                            </div>
+
+                            <!-- Visibility Distance -->
+                            <div class="bg-slate-800/40 p-3 rounded-xl border border-slate-800">
+                                <div class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1">
+                                    <span>Sightline Visibility:</span>
+                                    <span id="visibilityValDisplay" class="text-cyan-400 font-mono text-sm">650 m</span>
+                                </div>
+                                <input type="range" id="inputVisibility" min="20" max="5000" step="50" value="650" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500">
+                                <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                                    <span>< 100m (Dense Smog)</span>
+                                    <span>1000m (Rain)</span>
+                                    <span>5000m (Clear)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Vehicle & Environmental Factors -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Vehicle Type</label>
+                                <select id="inputVehicle" class="w-full bg-slate-800 text-slate-100 text-xs rounded-lg px-2.5 py-2 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                    <option value="Two-Wheeler (Motorcycle/Scooter)">Two-Wheeler (Motorcycle/Scooter)</option>
+                                    <option value="Four-Wheeler (Car/Cab/SUV)">Four-Wheeler (Car/Cab/SUV)</option>
+                                    <option value="Auto-Rickshaw">Auto-Rickshaw</option>
+                                    <option value="Heavy Vehicle (Bus/Truck)">Heavy Vehicle (Bus/Truck)</option>
+                                    <option value="Pedestrian / Cyclist">Pedestrian / Cyclist</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Lighting Condition</label>
+                                <select id="inputLighting" class="w-full bg-slate-800 text-slate-100 text-xs rounded-lg px-2.5 py-2 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                    <option value="Daylight">Daylight</option>
+                                    <option value="Streetlights Operational">Streetlights Lit</option>
+                                    <option value="Defective / Poor Streetlights">Poor / Defective Streetlights</option>
+                                    <option value="Dark / Unlit">Dark / Completely Unlit</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Time of Day (Hour)</label>
+                                <select id="inputHour" class="w-full bg-slate-800 text-slate-100 text-xs rounded-lg px-2.5 py-2 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                    <option value="19" selected>19:00 (Evening Peak)</option>
+                                    <option value="9">09:00 (Morning Peak)</option>
+                                    <option value="14">14:00 (Afternoon)</option>
+                                    <option value="23">23:00 (Late Night)</option>
+                                    <option value="3">03:00 (Early Morning)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="pt-3">
+                            <button type="button" id="runPredictionBtn" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-2.5 px-4 rounded-xl shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 transition cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Evaluate Road Hazard & Predict Severity
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Simulation Output (5 cols) -->
+                <div class="lg:col-span-5 bg-slate-900/90 rounded-2xl p-6 border border-slate-800 shadow-lg flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+                            <h3 class="font-bold text-white text-base flex items-center gap-2">
+                                <i class="fa-solid fa-gauge-high text-amber-400"></i>
+                                Hazard Evaluation Output
+                            </h3>
+                            <span id="outputBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                                Simulation Ready
+                            </span>
+                        </div>
+
+                        <!-- Score Gauge Card -->
+                        <div class="bg-slate-950/70 rounded-xl p-4 border border-slate-800/80 text-center mb-4">
+                            <div class="text-xs uppercase tracking-wider text-slate-400 mb-1">Composite Hazard Risk Score</div>
+                            <div id="outputScore" class="text-5xl font-black text-amber-400 font-mono tracking-tight my-1">68.5</div>
+                            <div id="outputTier" class="text-sm font-bold text-amber-300">High Alert Corridor Risk</div>
+                        </div>
+
+                        <!-- Predicted Severity Breakdown -->
+                        <div class="space-y-2 mb-4">
+                            <div class="text-xs font-bold text-slate-300 mb-1">Predicted Severity Probabilities:</div>
+                            
+                            <!-- Fatal -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-0.5">
+                                    <span class="text-rose-400 font-medium">Fatal Collision:</span>
+                                    <span id="probFatal" class="font-mono text-slate-300">28.4%</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                    <div id="barFatal" class="h-full bg-rose-500 transition-all duration-500" style="width: 28.4%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Grievous -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-0.5">
+                                    <span class="text-amber-400 font-medium">Grievous Injury:</span>
+                                    <span id="probGrievous" class="font-mono text-slate-300">46.2%</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                    <div id="barGrievous" class="h-full bg-amber-500 transition-all duration-500" style="width: 46.2%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Minor -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-0.5">
+                                    <span class="text-emerald-400 font-medium">Minor Injury / Property:</span>
+                                    <span id="probMinor" class="font-mono text-slate-300">25.4%</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                    <div id="barMinor" class="h-full bg-emerald-500 transition-all duration-500" style="width: 25.4%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Contributing Factors -->
+                        <div class="mb-4">
+                            <div class="text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                                <i class="fa-solid fa-list-ol text-blue-400"></i> Primary Risk Drivers:
+                            </div>
+                            <ul id="contributingFactorsList" class="space-y-1.5 text-xs text-slate-300 pl-1">
+                                <li class="flex items-start gap-2"><i class="fa-solid fa-chevron-right text-blue-400 text-[10px] mt-1"></i> Heavy rainfall inducing hydroplaning</li>
+                                <li class="flex items-start gap-2"><i class="fa-solid fa-chevron-right text-blue-400 text-[10px] mt-1"></i> Two-wheeler vulnerability on waterlogged asphalt</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Actionable Advisory Box -->
+                    <div id="advisoryBox" class="bg-blue-950/30 border border-blue-500/30 rounded-xl p-3.5 text-xs text-blue-200">
+                        <div class="font-bold flex items-center gap-1.5 text-blue-300 mb-1">
+                            <i class="fa-solid fa-bullhorn text-blue-400"></i> Targeted Advisory:
+                        </div>
+                        <p id="advisoryText">Traffic Police Advisory: Deploy low-gear crawl notices; 2-wheelers should avoid center-lane manhole covers.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 6: POLICY & ENGINEERING ==================== -->
+        <section id="tab-policy" class="tab-content hidden space-y-6">
+            <div class="bg-slate-900/90 rounded-2xl p-6 border border-slate-800 shadow-lg">
+                <div class="max-w-3xl mb-6">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-building-shield text-emerald-400"></i>
+                        Evidence-Based Policy & Urban Traffic Engineering Recommendations
+                    </h2>
+                    <p class="text-sm text-slate-300 mt-1">
+                        Synthesized from Indian Ministry of Road Transport and Highways (MoRTH) standards, IRC (Indian Roads Congress) guidelines, and meteorological correlation findings for municipal bodies (BBMP, MCD, BMC, Traffic Police).
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Policy 1 -->
+                    <div class="bg-slate-800/50 p-5 rounded-xl border border-slate-700/70 hover:border-blue-500/50 transition">
+                        <div class="w-10 h-10 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-lg mb-3">
+                            <i class="fa-solid fa-gauge"></i>
+                        </div>
+                        <h4 class="font-bold text-white text-base mb-1">Dynamic Variable Speed Limits (VSL)</h4>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3">
+                            Implement smart LED VSL signage on high-speed corridors (e.g., Electronic City Tollway, DND Flyway, WEH) automatically throttling legal speed ceilings from 80 km/h to 40 km/h whenever rainfall exceeds 15 mm/hr or visibility drops below 250m.
+                        </p>
+                        <span class="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                            Estimated 28% Reduction in Pile-ups
+                        </span>
+                    </div>
+
+                    <!-- Policy 2 -->
+                    <div class="bg-slate-800/50 p-5 rounded-xl border border-slate-700/70 hover:border-amber-500/50 transition">
+                        <div class="w-10 h-10 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-lg mb-3">
+                            <i class="fa-solid fa-water"></i>
+                        </div>
+                        <h4 class="font-bold text-white text-base mb-1">Pre-Monsoon Subsurface Drainage & Micro-Grading</h4>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3">
+                            Prioritize storm drain de-silting and cross-slope camber correction specifically at known low-lying junctions (Silk Board, Sion Circle, Mukarba Chowk) where standing water creates invisible 20cm+ potholes causing two-wheeler fatal throws.
+                        </p>
+                        <span class="text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                            Critical for 2-Wheeler Safety
+                        </span>
+                    </div>
+
+                    <!-- Policy 3 -->
+                    <div class="bg-slate-800/50 p-5 rounded-xl border border-slate-700/70 hover:border-purple-500/50 transition">
+                        <div class="w-10 h-10 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center text-lg mb-3">
+                            <i class="fa-solid fa-eye"></i>
+                        </div>
+                        <h4 class="font-bold text-white text-base mb-1">Anti-Skid Resurfacing & Fog Illumination</h4>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3">
+                            Mandate high-friction micro-surfacing (calcined bauxite aggregate) at braking approaches and flyover descent curves, paired with amber/yellow fog penetrating LED solar studs on expressway medians and underpasses.
+                        </p>
+                        <span class="text-[11px] font-semibold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
+                            High Visibility & Friction Boost
+                        </span>
+                    </div>
+                </div>
+
+                <!-- City Specific Comparison Table -->
+                <div class="mt-8 pt-6 border-t border-slate-800">
+                    <h4 class="font-bold text-white text-sm mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-city text-blue-400"></i>
+                        Comparative City Meteorological Hazard Profiles
+                    </h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-slate-300 text-left">
+                            <thead class="bg-slate-800 text-slate-400 uppercase tracking-wider">
+                                <tr>
+                                    <th class="px-4 py-2.5">Metropolitan City</th>
+                                    <th class="px-4 py-2.5">Primary Climate Hazard</th>
+                                    <th class="px-4 py-2.5">Peak Risk Window</th>
+                                    <th class="px-4 py-2.5">Most Vulnerable Corridor</th>
+                                    <th class="px-4 py-2.5">Recommended Priority Intervention</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800">
+                                <tr>
+                                    <td class="px-4 py-2.5 font-bold text-blue-400">Bengaluru</td>
+                                    <td class="px-4 py-2.5">Bimodal Monsoon Deluge & Flash Waterlogging</td>
+                                    <td class="px-4 py-2.5">June–Nov (17:00–21:00)</td>
+                                    <td class="px-4 py-2.5">Outer Ring Road & Silk Board</td>
+                                    <td class="px-4 py-2.5">Stormwater pump stations at IT corridor underpasses</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-4 py-2.5 font-bold text-amber-400">Delhi NCR</td>
+                                    <td class="px-4 py-2.5">Dense Winter Smog & Sub-50m Visibility Fog</td>
+                                    <td class="px-4 py-2.5">Dec–Jan (02:00–09:00)</td>
+                                    <td class="px-4 py-2.5">GT Karnal Road, DND & Yamuna Expressway</td>
+                                    <td class="px-4 py-2.5">Fog pilot convoys, variable speed throttles & solar road studs</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-4 py-2.5 font-bold text-cyan-400">Mumbai</td>
+                                    <td class="px-4 py-2.5">Extreme Coastal Downpours & Crosswinds</td>
+                                    <td class="px-4 py-2.5">July–Aug High-Tide Deluges</td>
+                                    <td class="px-4 py-2.5">Western Express Highway & Sion Low-Lands</td>
+                                    <td class="px-4 py-2.5">Elevated culvert capacity and non-skid mastic asphalt</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 7: DATA EXPLORER ==================== -->
+        <section id="tab-data" class="tab-content hidden space-y-6">
+            <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-lg">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                    <div>
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-table text-blue-400"></i>
+                            Accident & Meteorological Records Explorer
+                        </h3>
+                        <p class="text-xs text-slate-400">Search and filter individual historical records with weather telemetry.</p>
+                    </div>
+
+                    <!-- Search and filters -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-400"></i>
+                            <input type="text" id="tableSearch" placeholder="Search location, vehicle..." class="bg-slate-800 text-slate-100 text-xs rounded-lg pl-8 pr-3 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500 w-48 sm:w-64">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs text-slate-300">
+                        <thead class="bg-slate-800 text-slate-400 uppercase tracking-wider">
+                            <tr>
+                                <th class="px-3 py-2.5">Accident ID</th>
+                                <th class="px-3 py-2.5">Date & Time</th>
+                                <th class="px-3 py-2.5">Location / Corridor</th>
+                                <th class="px-3 py-2.5">Weather</th>
+                                <th class="px-3 py-2.5">Rain (mm/hr)</th>
+                                <th class="px-3 py-2.5">Visibility</th>
+                                <th class="px-3 py-2.5">Road Surface</th>
+                                <th class="px-3 py-2.5">Vehicle Involved</th>
+                                <th class="px-3 py-2.5">Collision Mechanism</th>
+                                <th class="px-3 py-2.5">Severity</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rawDataTableBody" class="divide-y divide-slate-800">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination footer -->
+                <div class="flex items-center justify-between pt-4 mt-2 border-t border-slate-800 text-xs text-slate-400">
+                    <span id="tablePaginationInfo">Showing 1 to 25 records</span>
+                    <div class="flex items-center gap-2">
+                        <button id="prevPageBtn" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 disabled:opacity-50 transition cursor-pointer">Previous</button>
+                        <span id="currentPageNum" class="font-bold text-slate-200">1</span>
+                        <button id="nextPageBtn" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 disabled:opacity-50 transition cursor-pointer">Next</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-950 border-t border-slate-800 py-4 px-4 text-center text-xs text-slate-500">
+        <p>Indian Urban Road Safety & Meteorological Hazard Assessment Platform | Built with Flask, Scikit-Learn, Leaflet & Chart.js</p>
+    </footer>
+
+    <!-- Application JavaScript -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

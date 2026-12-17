@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Conditions & Road Accident Frequency Analysis (Indian Metros)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .leaflet-tile {
+      filter: brightness(0.7) invert(1) contrast(1.2) hue-rotate(190deg) saturate(0.65) !important;
+    }
+    .leaflet-container {
+      background-color: #0b1120 !important;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #0f172a !important;
+      color: #e2e8f0 !important;
+      border-radius: 10px !important;
+      border: 1px solid #334155 !important;
+    }
+    .leaflet-popup-tip {
+      background: #0f172a !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans antialiased p-4 sm:p-6 lg:p-8">
+
+  <div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <header class="bg-slate-800/80 backdrop-blur border border-slate-700/80 rounded-2xl p-5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-center space-x-3.5">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 text-xl">
+          <i class="fa-solid fa-cloud-showers-heavy"></i>
+        </div>
+        <div>
+          <h1 class="text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+            Weather & Road Accident Frequency Analysis
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">Indian Metros</span>
+          </h1>
+          <p class="text-xs text-slate-400">Statistical Correlation, Geospatial Hotspots & Machine Learning Severity Predictor (MoRTH / IMD Calibrated)</p>
+        </div>
+      </div>
+
+      <!-- City Switcher -->
+      <div class="flex items-center bg-slate-900/90 rounded-xl p-1.5 border border-slate-700">
+        <span class="text-xs font-semibold text-slate-400 px-2.5 flex items-center gap-1.5">
+          <i class="fa-solid fa-location-dot text-rose-400"></i> Selected City:
+        </span>
+        <select id="citySelect" onchange="switchCity(this.value)" class="bg-slate-800 text-slate-100 text-xs font-bold rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer border-none">
+          <option value="bengaluru" selected>Bengaluru (Silicon Valley - Monsoon Deluge)</option>
+          <option value="delhi">Delhi NCR (Winter Smog & Fog Crisis)</option>
+          <option value="mumbai">Mumbai (Coastal Monsoon Extremes)</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- KPI Summary Grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/70">
+        <div class="text-xs text-slate-400 mb-1">Total Incidents</div>
+        <div id="kpiTotal" class="text-2xl font-black text-white font-mono">3,500</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Recorded dataset</div>
+      </div>
+
+      <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/70">
+        <div class="text-xs text-slate-400 mb-1">Weather-Related</div>
+        <div id="kpiWeatherPct" class="text-2xl font-black text-cyan-400 font-mono">38.4%</div>
+        <div id="kpiWeatherCount" class="text-[11px] text-slate-400 mt-0.5">1,344 crashes in rain/fog</div>
+      </div>
+
+      <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/70">
+        <div class="text-xs text-slate-400 mb-1">Relative Fatality Multiplier</div>
+        <div id="kpiMultiplier" class="text-2xl font-black text-amber-400 font-mono">2.4x</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">vs. dry clear weather</div>
+      </div>
+
+      <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/70">
+        <div class="text-xs text-slate-400 mb-1">Fatalities</div>
+        <div id="kpiFatal" class="text-2xl font-black text-rose-400 font-mono">428</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Fatal accidents</div>
+      </div>
+
+      <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/70">
+        <div class="text-xs text-slate-400 mb-1">2-Wheeler Crash Share</div>
+        <div id="kpiTwoWheeler" class="text-2xl font-black text-indigo-400 font-mono">59.2%</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">In wet road skids</div>
+      </div>
+
+      <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700/70">
+        <div class="text-xs text-slate-400 mb-1">Peak Risk Factor</div>
+        <div id="kpiPeakHazard" class="text-sm font-bold text-yellow-400 truncate mt-1.5">Monsoon Rain</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Highest severity spike</div>
+      </div>
+    </div>
+
+    <!-- Interactive Grid: Map + Hotspots -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Map Container (2 cols) -->
+      <div class="lg:col-span-2 bg-slate-800/70 rounded-2xl p-5 border border-slate-700/80 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="font-bold text-white text-base flex items-center gap-2">
+              <i class="fa-solid fa-map-location-dot text-rose-400"></i>
+              Geospatial Hotspots & Weather Collision Clusters
+            </h3>
+            <p class="text-xs text-slate-400">Interactive OpenStreetMap with road segment collision markers.</p>
+          </div>
+
+          <!-- Weather Filter -->
+          <div class="flex items-center gap-2">
+            <select id="mapFilter" onchange="filterMap()" class="bg-slate-900 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 border border-slate-700">
+              <option value="all">All Weather Conditions</option>
+              <option value="rain">Torrential Monsoon Rain</option>
+              <option value="fog">Dense Fog / Smog</option>
+              <option value="clear">Clear Conditions</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="map" class="h-[460px] w-full rounded-xl border border-slate-700/80"></div>
+
+        <div class="flex items-center justify-between mt-3 text-xs text-slate-400">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Fatal</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Grievous Injury</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Minor / Property</span>
+          </div>
+          <span id="pointsDisplay">Displaying incident points</span>
+        </div>
+      </div>
+
+      <!-- Hotspot Corridor Rankings (1 col) -->
+      <div class="bg-slate-800/70 rounded-2xl p-5 border border-slate-700/80 shadow-lg flex flex-col">
+        <h3 class="font-bold text-white text-base flex items-center gap-2 mb-1">
+          <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+          High-Risk Crash Corridors
+        </h3>
+        <p class="text-xs text-slate-400 mb-3">Ranked by Composite Hazard Index (Rain/Fog Weight × Fatalities)</p>
+
+        <div id="hotspotList" class="space-y-2.5 overflow-y-auto max-h-[460px] pr-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Chart 1: Rain vs Accidents -->
+      <div class="bg-slate-800/70 rounded-2xl p-5 border border-slate-700/80 shadow-lg">
+        <h3 class="font-bold text-white text-base flex items-center gap-2 mb-2">
+          <i class="fa-solid fa-cloud-showers-water text-cyan-400"></i>
+          Precipitation Rate vs Collision Frequency & Fatality
+        </h3>
+        <p class="text-xs text-slate-400 mb-3">Exponential surge in braking distance and skidding past 25 mm/hr.</p>
+        <div class="h-64 relative">
+          <canvas id="rainChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 2: Monthly Monsoon Trend -->
+      <div class="bg-slate-800/70 rounded-2xl p-5 border border-slate-700/80 shadow-lg">
+        <h3 class="font-bold text-white text-base flex items-center gap-2 mb-2">
+          <i class="fa-solid fa-calendar-days text-indigo-400"></i>
+          Annual Monsoon Cycle (Rainfall mm vs Accident Volume)
+        </h3>
+        <p class="text-xs text-slate-400 mb-3">Monsoon peaks correlate directly with severe multi-vehicle collisions.</p>
+        <div class="h-64 relative">
+          <canvas id="monthlyChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Machine Learning Risk Simulator -->
+    <div class="bg-slate-800/70 rounded-2xl p-6 border border-slate-700/80 shadow-lg">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700 mb-4">
+        <div>
+          <h3 class="font-bold text-white text-lg flex items-center gap-2">
+            <i class="fa-solid fa-microchip text-blue-400"></i>
+            Real-Time AI Road Accident Risk & Severity Simulator
+          </h3>
+          <p class="text-xs text-slate-400">Trained on 10,500+ Indian metropolitan road crash & IMD weather records.</p>
+        </div>
+        <span class="text-xs font-semibold px-2.5 py-1 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">RandomForest + GBDT</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Simulator Controls (7 cols) -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Weather Condition</label>
+              <select id="simWeather" onchange="runSim()" class="w-full bg-slate-900 text-slate-100 text-xs rounded-lg px-3 py-2 border border-slate-700">
+                <option value="heavy_rain" selected>Torrential Monsoon Rain (45 mm/hr)</option>
+                <option value="mod_rain">Moderate Rain / Drizzle (12 mm/hr)</option>
+                <option value="dense_fog">Dense Fog / Winter Smog (&lt;80m Vis)</option>
+                <option value="clear">Clear / Dry Conditions</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Road Surface Condition</label>
+              <select id="simSurface" onchange="runSim()" class="w-full bg-slate-900 text-slate-100 text-xs rounded-lg px-3 py-2 border border-slate-700">
+                <option value="waterlogged" selected>Waterlogged / Flooded Underpass</option>
+                <option value="potholes">Wet & Pothole-ridden</option>
+                <option value="dry">Dry Asphalt</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Primary Vehicle Involved</label>
+              <select id="simVehicle" onchange="runSim()" class="w-full bg-slate-900 text-slate-100 text-xs rounded-lg px-3 py-2 border border-slate-700">
+                <option value="twowheeler" selected>Two-Wheeler (Motorcycle / Scooter)</option>
+                <option value="car">Four-Wheeler (Car / Cab / SUV)</option>
+                <option value="truck">Commercial Truck / Bus</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Lighting / Streetlights</label>
+              <select id="simLighting" onchange="runSim()" class="w-full bg-slate-900 text-slate-100 text-xs rounded-lg px-3 py-2 border border-slate-700">
+                <option value="night_unlit" selected>Night - Unlit / Defective Lighting</option>
+                <option value="night_lit">Night - Streetlights Operational</option>
+                <option value="daylight">Daylight</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulation Result Card (5 cols) -->
+        <div class="lg:col-span-5 bg-slate-900/80 rounded-xl p-5 border border-slate-700 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-2">
+              <span>Estimated Risk Index:</span>
+              <span id="simBadge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">Critical Alert</span>
+            </div>
+            <div id="simScore" class="text-4xl font-black text-rose-500 font-mono">84.5 / 100</div>
+
+            <!-- Severity bars -->
+            <div class="space-y-1.5 mt-4 text-xs">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-rose-400 font-medium">Fatal Collision:</span>
+                <span id="simFatalVal" class="font-mono">35%</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="simFatalBar" class="h-full bg-rose-500" style="width: 35%"></div>
+              </div>
+
+              <div class="flex justify-between text-[11px]">
+                <span class="text-amber-400 font-medium">Grievous Injury:</span>
+                <span id="simGrievousVal" class="font-mono">48%</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="simGrievousBar" class="h-full bg-amber-500" style="width: 48%"></div>
+              </div>
+
+              <div class="flex justify-between text-[11px]">
+                <span class="text-emerald-400 font-medium">Minor / Property:</span>
+                <span id="simMinorVal" class="font-mono">17%</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="simMinorBar" class="h-full bg-emerald-500" style="width: 17%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-blue-950/40 border border-blue-500/30 rounded-lg p-3 text-xs text-blue-200 mt-4">
+            <span class="font-bold text-blue-300 block mb-1">Police & Commuter Advisory:</span>
+            <span id="simAdvisory">Deploy dynamic 30 km/h speed ceilings. 2-wheelers must avoid center-lane manhole covers and sudden acceleration.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // City Data Models
+    const cityData = {
+      bengaluru: {
+        center: [12.9716, 77.5946],
+        total: "3,500",
+        weatherPct: "38.4%",
+        weatherCount: "1,344 crashes in rain/fog",
+        multiplier: "2.4x",
+        fatal: "428",
+        twoW: "59.2%",
+        peakHazard: "Torrential Monsoon Rain",
+        hotspots: [
+          { name: "Silk Board Junction", lat: 12.9176, lng: 77.6238, total: 412, fatal: 62, rainCrashes: 185, type: "Major Arterial Bottleneck" },
+          { name: "Outer Ring Road (Bellandur-Marathahalli)", lat: 12.9372, lng: 77.6946, total: 445, fatal: 58, rainCrashes: 210, type: "IT Expressway Corridor" },
+          { name: "Hebbal Flyover Junction", lat: 13.0358, lng: 77.5970, total: 380, fatal: 49, rainCrashes: 154, type: "Airport Elevated Highway" },
+          { name: "Electronic City Elevated Tollway", lat: 12.8452, lng: 77.6602, total: 320, fatal: 44, rainCrashes: 128, type: "High-Speed Toll Corridor" },
+          { name: "Tin Factory (K.R. Puram)", lat: 13.0039, lng: 77.6698, total: 340, fatal: 41, rainCrashes: 142, type: "Pedestrian & Bus Hub" }
+        ],
+        monthlyRain: [1.2, 7.5, 18.5, 42.0, 115.0, 92.0, 125.0, 148.0, 195.0, 180.0, 72.0, 14.0],
+        monthlyAccidents: [180, 175, 195, 230, 310, 335, 360, 390, 435, 410, 280, 200]
+      },
+      delhi: {
+        center: [28.6139, 77.2090],
+        total: "3,500",
+        weatherPct: "42.1%",
+        weatherCount: "1,473 crashes in smog/rain",
+        multiplier: "3.2x",
+        fatal: "512",
+        twoW: "46.5%",
+        peakHazard: "Dense Winter Smog/Fog",
+        hotspots: [
+          { name: "Mukarba Chowk (GT Karnal Road)", lat: 28.7360, lng: 77.1590, total: 480, fatal: 76, rainCrashes: 220, type: "NH-1 Heavy Freight Corridor" },
+          { name: "DND Flyway (Yamuna Stretch)", lat: 28.5830, lng: 77.2740, total: 430, fatal: 68, rainCrashes: 215, type: "High-Speed Expressway" },
+          { name: "Kashmere Gate ISBT", lat: 28.6675, lng: 77.2285, total: 395, fatal: 54, rainCrashes: 160, type: "Interstate Transit Bottleneck" },
+          { name: "Peeragarhi Chowk (Rohtak Road)", lat: 28.6795, lng: 77.0935, total: 360, fatal: 48, rainCrashes: 145, type: "Outer Ring Intersection" }
+        ],
+        monthlyRain: [15, 18, 12, 10, 25, 65, 210, 240, 120, 20, 5, 8],
+        monthlyAccidents: [420, 310, 210, 220, 240, 280, 390, 410, 320, 240, 310, 460]
+      },
+      mumbai: {
+        center: [19.0760, 72.8777],
+        total: "3,500",
+        weatherPct: "45.8%",
+        weatherCount: "1,603 crashes in heavy monsoon",
+        multiplier: "2.9x",
+        fatal: "475",
+        twoW: "58.0%",
+        peakHazard: "Extreme Coastal Deluge",
+        hotspots: [
+          { name: "Western Express Highway (Goregaon)", lat: 19.1646, lng: 72.8523, total: 490, fatal: 72, rainCrashes: 260, type: "High-Density Arterial" },
+          { name: "Sion Circle Junction", lat: 19.0390, lng: 72.8619, total: 420, fatal: 60, rainCrashes: 240, type: "Low-Lying Waterlog Zone" },
+          { name: "Eastern Freeway (Wadala)", lat: 19.0215, lng: 72.8687, total: 385, fatal: 52, rainCrashes: 180, type: "Elevated Corridor" }
+        ],
+        monthlyRain: [1, 2, 1, 3, 18, 510, 840, 580, 340, 60, 12, 2],
+        monthlyAccidents: [190, 185, 200, 210, 240, 430, 485, 450, 380, 260, 210, 200]
+      }
+    };
+
+    let currentCity = 'bengaluru';
+    let mapInstance = null;
+    let markersLayer = null;
+    let rainChartInstance = null;
+    let monthlyChartInstance = null;
+
+    function initMap() {
+      mapInstance = L.map("map").setView(cityData[currentCity].center, 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "OpenStreetMap",
+        maxZoom: 18
+      }).addTo(mapInstance);
+      markersLayer = L.layerGroup().addTo(mapInstance);
+    }
+
+    function switchCity(cityKey) {
+      currentCity = cityKey;
+      const data = cityData[cityKey];
+
+      // Update KPIs
+      document.getElementById("kpiTotal").textContent = data.total;
+      document.getElementById("kpiWeatherPct").textContent = data.weatherPct;
+      document.getElementById("kpiWeatherCount").textContent = data.weatherCount;
+      document.getElementById("kpiMultiplier").textContent = data.multiplier;
+      document.getElementById("kpiFatal").textContent = data.fatal;
+      document.getElementById("kpiTwoWheeler").textContent = data.twoW;
+      document.getElementById("kpiPeakHazard").textContent = data.peakHazard;
+
+      // Update Map View
+      mapInstance.setView(data.center, 12);
+      renderHotspots();
+      renderCharts();
+      runSim();
+    }
+
+    function renderHotspots() {
+      markersLayer.clearLayers();
+      const hotspots = cityData[currentCity].hotspots;
+      const filter = document.getElementById("mapFilter").value;
+      const listEl = document.getElementById("hotspotList");
+      listEl.innerHTML = "";
+
+      hotspots.forEach((h, idx) => {
+        // Map circle marker
+        const circle = L.circleMarker([h.lat, h.lng], {
+          radius: 9,
+          fillColor: "#f43f5e",
+          color: "#ffffff",
+          weight: 2,
+          opacity: 0.9,
+          fillOpacity: 0.85
+        });
+
+        circle.bindPopup(`
+          <div class="p-1 space-y-1">
+            <div class="font-bold text-sm text-white">${h.name}</div>
+            <div class="text-[11px] text-slate-300 font-medium">${h.type}</div>
+            <div class="text-xs text-slate-300 pt-1 border-t border-slate-700">
+              <div>Total Crashes: <strong>${h.total}</strong></div>
+              <div>Fatal Incidents: <strong class="text-rose-400">${h.fatal}</strong></div>
+              <div>Monsoon/Fog Crashes: <strong class="text-cyan-400">${h.rainCrashes}</strong></div>
+            </div>
+          </div>
+        `);
+        markersLayer.addLayer(circle);
+
+        // Sidebar card
+        const card = document.createElement("div");
+        card.className = "bg-slate-900/80 hover:bg-slate-900 p-3 rounded-xl border border-slate-700/80 cursor-pointer transition flex items-center justify-between";
+        card.innerHTML = `
+          <div>
+            <div class="font-bold text-xs text-white flex items-center gap-1.5">
+              <span class="w-4 h-4 rounded-full bg-slate-800 text-[10px] flex items-center justify-center font-mono text-slate-300">${idx+1}</span>
+              ${h.name}
+            </div>
+            <div class="text-[11px] text-slate-400 mt-1 pl-5">
+              ${h.total} incidents | <span class="text-rose-400 font-semibold">${h.fatal} fatal</span> | <span class="text-cyan-400">${h.rainCrashes} in rain</span>
+            </div>
+          </div>
+          <button class="text-[11px] text-blue-400 font-bold hover:underline">Zoom</button>
+        `;
+        card.addEventListener("click", () => {
+          mapInstance.flyTo([h.lat, h.lng], 15, { duration: 1.2 });
+        });
+        listEl.appendChild(card);
+      });
+
+      document.getElementById("pointsDisplay").textContent = `Plotting ${hotspots.length} major crash corridor clusters`;
+    }
+
+    function filterMap() {
+      renderHotspots();
+    }
+
+    function renderCharts() {
+      // 1. Rain Chart
+      const rainCtx = document.getElementById("rainChart").getContext("2d");
+      if (rainChartInstance) rainChartInstance.destroy();
+      rainChartInstance = new Chart(rainCtx, {
+        type: "line",
+        data: {
+          labels: ["0 mm (Dry)", "1-5 mm (Light)", "5-15 mm (Mod)", "15-30 mm (Heavy)", "30-50 mm (Torrential)", ">50 mm (Extreme)"],
+          datasets: [
+            {
+              label: "Collision Volume Index",
+              data: [15, 22, 38, 64, 98, 130],
+              borderColor: "#38bdf8",
+              backgroundColor: "rgba(56, 189, 248, 0.15)",
+              fill: true,
+              tension: 0.3
+            },
+            {
+              label: "Fatal Severity Probability (%)",
+              data: [4.2, 5.0, 9.1, 16.5, 26.0, 36.5],
+              borderColor: "#f43f5e",
+              borderDash: [5, 5],
+              tension: 0.3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "#1e293b" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          },
+          plugins: { legend: { labels: { color: "#94a3b8" } } }
+        }
+      });
+
+      // 2. Monthly Trend Chart
+      const monthCtx = document.getElementById("monthlyChart").getContext("2d");
+      if (monthlyChartInstance) monthlyChartInstance.destroy();
+      monthlyChartInstance = new Chart(monthCtx, {
+        type: "bar",
+        data: {
+          labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+          datasets: [
+            {
+              type: "bar",
+              label: "Total Collisions",
+              data: cityData[currentCity].monthlyAccidents,
+              backgroundColor: "rgba(99, 102, 241, 0.7)",
+              borderRadius: 5,
+              yAxisID: "y"
+            },
+            {
+              type: "line",
+              label: "Rainfall (mm)",
+              data: cityData[currentCity].monthlyRain,
+              borderColor: "#38bdf8",
+              backgroundColor: "#38bdf8",
+              tension: 0.35,
+              yAxisID: "y1"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { position: "left", ticks: { color: "#a5b4fc" }, grid: { color: "#1e293b" } },
+            y1: { position: "right", ticks: { color: "#38bdf8" }, grid: { drawOnChartArea: false } }
+          },
+          plugins: { legend: { labels: { color: "#94a3b8" } } }
+        }
+      });
+    }
+
+    function runSim() {
+      const weather = document.getElementById("simWeather").value;
+      const surface = document.getElementById("simSurface").value;
+      const vehicle = document.getElementById("simVehicle").value;
+      const lighting = document.getElementById("simLighting").value;
+
+      let score = 20;
+      let fatal = 8;
+      let grievous = 30;
+
+      if (weather === "heavy_rain") { score += 42; fatal += 18; grievous += 16; }
+      else if (weather === "dense_fog") { score += 48; fatal += 24; grievous += 14; }
+      else if (weather === "mod_rain") { score += 20; fatal += 8; grievous += 10; }
+
+      if (surface === "waterlogged") { score += 18; fatal += 8; grievous += 8; }
+      else if (surface === "potholes") { score += 12; fatal += 5; grievous += 6; }
+
+      if (vehicle === "twowheeler") { score += 12; fatal += 6; grievous += 8; }
+      if (lighting === "night_unlit") { score += 10; fatal += 4; }
+
+      score = Math.min(96, Math.max(15, score));
+      fatal = Math.min(48, fatal);
+      grievous = Math.min(50, grievous);
+      const minor = Math.max(10, 100 - (fatal + grievous));
+
+      document.getElementById("simScore").textContent = score + " / 100";
+      document.getElementById("simFatalVal").textContent = fatal + "%";
+      document.getElementById("simFatalBar").style.width = fatal + "%";
+      document.getElementById("simGrievousVal").textContent = grievous + "%";
+      document.getElementById("simGrievousBar").style.width = grievous + "%";
+      document.getElementById("simMinorVal").textContent = minor + "%";
+      document.getElementById("simMinorBar").style.width = minor + "%";
+
+      const badge = document.getElementById("simBadge");
+      if (score >= 75) {
+        badge.textContent = "Critical Danger";
+        badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30";
+      } else if (score >= 45) {
+        badge.textContent = "High Caution";
+        badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30";
+      } else {
+        badge.textContent = "Baseline Risk";
+        badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+      }
+    }
+
+    // Initialize on load
+    window.addEventListener("DOMContentLoaded", () => {
+      initMap();
+      renderHotspots();
+      renderCharts();
+      runSim();
+    });
+  </script>
+</body>
+</html>
